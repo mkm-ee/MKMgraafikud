@@ -9,18 +9,23 @@ jobs:
       - shell: bash {0}
         run: |
           python3 - <<'P'
-          import json, urllib.request
-          E="https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
-          for ds,par in (("namq_10_lp_ulc","geo=EE&s_adj=SCA&sinceTimePeriod=2025-Q1"),("nama_10_lp_ulc","geo=EE&sinceTimePeriod=2023")):
-            d=json.load(urllib.request.urlopen(E+ds+"?format=JSON&lang=EN&"+par, timeout=120))
-            ids=d['id']; size=d['size']
-            cat={k:sorted(d['dimension'][k]['category']['index'].items(), key=lambda x:x[1]) for k in ids}
-            lab={k:d['dimension'][k]['category'].get('label',{}) for k in ids}
-            for k in ('na_item','unit'): print('EU', ds, k, [(c[0], lab[k].get(c[0],'')[:60]) for c in cat[k]])
-            vals={int(k):v for k,v in d['value'].items()}; n=len(cat['time'])
-            for pos,v in sorted(vals.items()):
-              r=pos; c={}
-              for kk,nn in reversed(list(zip(ids,size))): c[kk]=cat[kk][r%nn][0]; r//=nn
-              if c['na_item'] in ('NULC_HW','NULC_PER') and c['unit'] in ('PCH_SM','PCH_PRE') or c['na_item'].startswith('R') and 'ULC' in c['na_item']:
-                if c['time'][:4]>='2025' or ds=='nama_10_lp_ulc': print('EU   ', ds, c['na_item'], c['unit'], c['time'], v)
+          import json, urllib.request, urllib.error
+          for B in ("https://andmed.stat.ee/api/v1/et/statsql/VKK10", "https://andmed.stat.ee/api/v1/et/statsql/"):
+            try:
+              r=urllib.request.urlopen(B, timeout=60); s=r.read().decode('utf-8','replace')
+              try:
+                m=json.loads(s)
+                if isinstance(m, dict) and 'variables' in m:
+                  print('URL meta', m.get('title'))
+                  for v in m['variables']:
+                    vv=list(zip(v['values'], v.get('valueTexts',[])))
+                    print('URL   ', v['code'], '|', v.get('text'), '|', len(vv), vv[:6], '...', vv[-3:])
+                else: print('URL list', json.dumps(m, ensure_ascii=False)[:1500])
+              except Exception: print('URL tekst', s[:500])
+            except urllib.error.HTTPError as e: print('URL HTTP', e.code, B, e.read()[:300])
+          q={"query":[{"code":"FLOW","selection":{"filter":"item","values":["EXP","EXP_EE"]}},{"code":"CN_PRODUCT","selection":{"filter":"item","values":["TOTAL"]}},{"code":"PART_COUNTRY","selection":{"filter":"item","values":["TOTAL"]}},{"code":"ContentsCode","selection":{"filter":"item","values":["TRD_VAL"]}},{"code":"TIME","selection":{"filter":"all","values":["*"]}}],"response":{"format":"json"}}
+          try:
+            req=urllib.request.Request("https://andmed.stat.ee/api/v1/et/statsql/VKK10", data=json.dumps(q).encode(), headers={'Content-Type':'application/json'})
+            d=json.load(urllib.request.urlopen(req, timeout=120)); print('URL vana päring OK', len(d['data']), d['data'][-1])
+          except urllib.error.HTTPError as e: print('URL vana päring HTTP', e.code, e.read()[:500])
           P
