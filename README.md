@@ -64,6 +64,9 @@ Rootsi lisamiseks on vaja ENTSO-E läbipaistvusplatvormi API-võtit.
 
 * Veerandtunni- ja tunnihinnad keskmistatakse esmalt tunniks, kuu keskmine on tundide keskmine
   (Eesti aja järgi). Jooksvat kuud ei näidata; kvartal ja aasta on kuude keskmised.
+* Iga jooks laadib ainult viimased kuud (umbes 400 päeva); varasemate kuude keskmised tulevad
+  eelmisest failist `vordlus.json`. Kui fail puudub või selles on auk, laaditakse kogu ajalugu.
+  Selle saab ka ise esile kutsuda: `ELERING_KOIK=1 Rscript R/uuenda.R`.
 * Avalehe mõõdikus on Eesti tänase päeva keskmine hind ja see, kui suur osa viimase 365 päeva
   päevahindadest on sellest madalamad (protsentiil; poolringi keskel on aasta mediaan).
   Päevahinnad on `naitajad.json` väljal `elekter_paev` (viimased 400 päeva). Kui tänast hinda
@@ -292,7 +295,7 @@ Maht on väike (viis päringut päevas, ainult andmete muutumisel), seega kulu o
 Oma arvutis proovimiseks (nõuab Chrome'i ja Node.js-i):
 
 ```bash
-npm install --no-save puppeteer-core@25
+npm install --no-save puppeteer-core@25.19.0
 ANTHROPIC_API_KEY=... node tools/ai_kokkuvotted.mjs .
 ```
 

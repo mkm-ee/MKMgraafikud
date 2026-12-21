@@ -19,8 +19,10 @@ ALGUS    <- 2015   # aegridade algusaasta JSON-failides
 
 # ---- Hoiatused ---------------------------------------------------------------
 hoiatused <- character()
+# Iga hoiatus on failis hoiatused.txt täpselt üks rida (workflow loeb ridu): serveri veateatest
+# (nt "HTTP 504 <html>...") jäetakse HTML-märgendid ja reavahetused välja.
 hoiata <- function(...) {
-  m <- paste0(...)
+  m <- trimws(gsub("[[:space:]]+", " ", gsub("</?[A-Za-z!][^>]*>", " ", paste0(...))))
   message("HOIATUS: ", m)
   hoiatused <<- c(hoiatused, m)
 }
@@ -139,6 +141,25 @@ http_json <- function(url, query = list(), katseid = 3, ooteaeg = 60, lihtsusta 
   fromJSON(content(vastus, as = "text", encoding = "UTF-8"), simplifyVector = lihtsusta)
 }
 
+# GET-päring korduskatsetega vastuste jaoks, mis ei ole JSON (nt XLSX) või vajavad lisaseadeid.
+#   mis:  nimetus veateates;  ...: httr-i seaded (user_agent, write_disk jms)
+# Tagastab vastuse, mille olek on 200; muidu viga. Serveri 4xx-vastust (v.a 429) ei korrata.
+get_kordustega <- function(url, mis, ..., katseid = 3, ooteaeg = 60, paus = 5) {
+  vastus <- NULL
+  for (k in seq_len(katseid)) {
+    aja_kontroll(mis)
+    vastus <- tryCatch(GET(url, ..., timeout(ooteaeg)), error = function(e) e)
+    if (!inherits(vastus, "error")) {
+      kood <- status_code(vastus)
+      if (kood == 200) return(vastus)
+      if (kood >= 400 && kood < 500 && kood != 429) break
+    }
+    if (k < katseid) Sys.sleep(paus * k)
+  }
+  if (inherits(vastus, "error")) stop(mis, ": ", conditionMessage(vastus))
+  stop(mis, ": HTTP ", status_code(vastus))
+}
+
 # Data360 päring (API annab kuni 1000 rida korraga) -> data.frame(naitaja, riik, moot, aasta, v)
 wb_data360 <- function(...) {
   osad <- list(); skip <- 0
@@ -243,6 +264,7 @@ emta_loe_maksuvolg <- function(tekst) {
 }
 
 emta_maksuvolg <- function(katseid = 3) {
+  aja_kontroll("EMTA maksuvõlg")
   vastus <- NULL
   for (k in seq_len(katseid)) {
     vastus <- tryCatch(GET(EMTA_MAKSUVOLG_URL, timeout(60)), error = function(e) e)
@@ -280,6 +302,7 @@ ecb_riigid <- function(voog, voti, geos, katseid = 3) {
   meeles <- .ecb_malu[[url]]
   if (inherits(meeles, "condition")) stop(meeles)
   if (!is.null(meeles)) return(meeles[geos])
+  aja_kontroll(paste("ECB", voog))
 
   tulemus <- tryCatch({
     vastus <- NULL
@@ -327,19 +350,40 @@ ecb_laenuintress <- function() {
 # Läti, Leedu ja Soome hinnapiirkond. Rootsi hindu Elering ei avalda.
 # Alates 1.10.2025 on hinnad veerandtunni kaupa, varem tunni kaupa: mõlemad
 # keskmistatakse kõigepealt tunniks, et kuu keskmine oleks ajaga kaalutud.
-# Päevad ja kuud on Eesti aja järgi. Laaditakse aasta kaupa; tulemus jäetakse
-# meelde, sest seda kasutavad nii naitajad.json kui ka vordlus.json.
+# Päevad ja kuud on Eesti aja järgi. Tulemus jäetakse meelde, sest seda kasutavad nii
+# naitajad.json kui ka vordlus.json.
+# Vanad hinnad ei muutu, seepärast laaditakse ainult viimased kuud (ELERING_PAEVI päeva,
+# täiskuudeks ümardatud; avaleht vajab 400 päeva hindu) ja varasemate kuude keskmised võetakse
+# eelmisest failist vordlus.json. Kogu ajalugu laaditakse siis, kui eelmine fail puudub või ei
+# ulatu laaditava aknani, ja keskkonnamuutujaga ELERING_KOIK=1.
 ELERING_HIND <- "https://dashboard.elering.ee/api/nps/price"
 ELERING_ALAD <- c(ee = "EE", lv = "LV", lt = "LT", fi = "FI")
+ELERING_PAEVI <- 400
 .elering_malu <- new.env(parent = emptyenv())
+
+# Varasemate kuude keskmised eelmisest failist (nimega list riigiti) või NULL, kui neid ei saa
+# kasutada ja laadida tuleb kogu ajalugu. aken: esimene kuu, mis laaditakse uuesti.
+elering_vanad <- function(aken) {
+  if (identical(Sys.getenv("ELERING_KOIK"), "1")) return(NULL)
+  s <- loe_json("vordlus.json")$seeriad
+  eelmine_kuu <- format(as.Date(paste0(sub("M", "-", aken), "-01")) - 1, "%YM%m")
+  vanad <- lapply(stats::setNames(nm = unname(ELERING_ALAD)), function(g) s[[paste0("elekter_m_", g)]])
+  sobib <- vapply(vanad, function(x) !is.null(x) && eelmine_kuu %in% x$periods, logical(1))
+  if (!all(sobib)) return(NULL)
+  lapply(vanad, function(x) { i <- x$periods < aken; list(periods = x$periods[i], values = x$values[i]) })
+}
 
 elering_tunnid <- function() {
   if (!is.null(.elering_malu$tunnid)) return(.elering_malu$tunnid)
   tz <- "Europe/Tallinn"
   utc <- function(x) format(x, "%Y-%m-%dT%H:%M:%S.000Z", tz = "UTC")
-  aastad <- ALGUS:as.integer(format(Sys.Date(), "%Y"))
+  aken <- format(Sys.Date() - ELERING_PAEVI, "%YM%m")
+  .elering_malu$vanad <- elering_vanad(aken)
+  alates <- as.POSIXct(if (is.null(.elering_malu$vanad)) sprintf("%d-01-01 00:00:00", ALGUS) else
+    paste0(sub("M", "-", aken), "-01 00:00:00"), tz = tz)
+  aastad <- as.integer(format(alates, "%Y")):as.integer(format(Sys.Date(), "%Y"))
   osad <- lapply(aastad, function(a) {
-    algus <- as.POSIXct(sprintf("%d-01-01 00:00:00", a), tz = tz)
+    algus <- max(alates, as.POSIXct(sprintf("%d-01-01 00:00:00", a), tz = tz))
     lopp <- min(as.POSIXct(sprintf("%d-01-01 00:00:00", a + 1), tz = tz), Sys.time() + 3 * 86400) - 1
     v <- http_json(ELERING_HIND, list(start = utc(algus), end = utc(lopp)))
     if (!isTRUE(v$success)) stop("Elering ei tagastanud andmeid aastaks ", a)
@@ -375,7 +419,9 @@ elering_kuud <- function() {
   message("Elering, kuu keskmine ", viim$kuu[1], ": ", paste(sprintf("%s %.1f", viim$ala, viim$hind), collapse = ", "), " €/MWh")
   stats::setNames(lapply(unname(ELERING_ALAD), function(g) {
     x <- k[k$ala == g, ]
-    if (!nrow(x)) NULL else seeria(x$kuu, round(x$hind, 2))
+    if (!nrow(x)) return(NULL)
+    v <- .elering_malu$vanad[[g]]
+    seeria(c(v$periods, x$kuu), c(v$values, round(x$hind, 2)))
   }), unname(ELERING_ALAD))
 }
 
@@ -1107,11 +1153,9 @@ NASDAQ_B  <- "https://nasdaqbaltic.com/statistics/en/"
 NASDAQ_UA <- httr::user_agent("Mozilla/5.0 (MKM majandusnaitajate toolaud)")
 # Päevased sulgemisväärtused: data.frame(kuupaev, vaartus), igast päevast viimane
 nasdaq_indeks <- function(kood = "OMXTGI", algus = "2000-01-01") {
-  aja_kontroll("Nasdaq indeks")
   url <- paste0(NASDAQ_B, "charts/charts_data_json?filter=1&indexes%5B%5D=", kood,
                 "&start=", algus, "&end=", format(Sys.Date()))
-  v <- httr::GET(url, NASDAQ_UA, httr::timeout(60))
-  if (httr::status_code(v) != 200) stop("Nasdaq indeks: HTTP ", httr::status_code(v))
+  v <- get_kordustega(url, "Nasdaq indeks", NASDAQ_UA)
   j <- fromJSON(content(v, as = "text", encoding = "UTF-8"), simplifyVector = FALSE)
   ch <- Filter(function(x) identical(x$id, kood), j$data$charts)
   if (!length(ch) || !length(ch[[1]]$data)) stop("Nasdaq indeks: ", kood, " puudub vastuses.")
@@ -1126,12 +1170,11 @@ nasdaq_indeks <- function(kood = "OMXTGI", algus = "2000-01-01") {
 # Tallinna börsi aktsiate turukapitalisatsioon (mld €) viimase kauplemispäeva seisuga,
 # mis ei ole hilisem kui `kuupaev`. Tagastab list(kuupaev, kokku, reguleeritud, first_north).
 nasdaq_kapitalisatsioon <- function(kuupaev) {
-  aja_kontroll("Nasdaq kapitalisatsioon")
   k <- format(as.Date(kuupaev))
   fail <- tempfile(fileext = ".xlsx"); on.exit(unlink(fail))
-  v <- httr::GET(paste0(NASDAQ_B, "capitalization?download=1&start=", k, "&end=", k),
-                 NASDAQ_UA, httr::timeout(60), httr::write_disk(fail, overwrite = TRUE))
-  if (httr::status_code(v) != 200) stop("Nasdaq kapitalisatsioon ", k, ": HTTP ", httr::status_code(v))
+  get_kordustega(paste0(NASDAQ_B, "capitalization?download=1&start=", k, "&end=", k),
+                 paste("Nasdaq kapitalisatsioon", k), NASDAQ_UA, httr::write_disk(fail, overwrite = TRUE),
+                 katseid = 2)
   t <- suppressMessages(readxl::read_excel(fail, sheet = "TLN", col_names = FALSE, col_types = "text"))
   if (nrow(t) < 2 || ncol(t) < 6) stop("Nasdaq kapitalisatsioon ", k, ": ootamatu failivorm.")
   # 1. rida on päis: 5. ja 6. veerg on kuupäevad (eelmine ja valitud kauplemispäev)

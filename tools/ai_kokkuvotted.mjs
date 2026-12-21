@@ -45,7 +45,8 @@ const VOTI = process.env.ANTHROPIC_API_KEY || '';
 const VERSIOON = 5;
 
 const logi = (...a) => console.log('[ai]', ...a);
-const hoiata = (m) => { console.log('[ai] HOIATUS:', m); hoiatused.push(m); };
+// Hoiatus on alati üks rida, sest workflow loeb faili hoiatused.txt ridade kaupa
+const hoiata = (t) => { const m = String(t).replace(/<\/?[a-z!][^>]*>/gi, ' ').replace(/\s+/g, ' ').trim(); console.log('[ai] HOIATUS:', m); hoiatused.push(m); };
 const hoiatused = [];
 
 // ---------------------------------------------------------------- tekstide tellimus
@@ -189,7 +190,7 @@ async function loeLeht() {
         return s.periods.slice(i0).map((p, j) => (s.values[i0 + j] == null ? null : `${silt(p)} ${n1(s.values[i0 + j])}`)).filter(Boolean).join('; ');
       };
       const S = (k) => nait.seeriad[k] || { periods: [], values: [] };
-      const aastaga = (k, lag) => { const s = S(k); return { periods: s.periods.slice(lag), values: s.values.slice(lag).map((v, i) => (v == null || !s.values[i] ? null : (v / s.values[i] - 1) * 100)) }; };
+      const aastaga = (k, lag) => { const s = S(k); const e = varasem(s, lag); return { periods: s.periods.slice(lag), values: s.values.slice(lag).map((v, i) => (v == null || !e[i + lag] ? null : (v / e[i + lag] - 1) * 100)) }; };
       const skp = { periods: ULV.skpX, values: ULV.skpY };
       const lisaandmed = [
         ['SKP reaalkasv aastaga, korrigeerimata (nagu Statistikaameti uudises), %' + (ULV.kiirN ? ' (viimane kiirhinnang, sesoonselt korrigeeritud)' : ''), saba(skp)],

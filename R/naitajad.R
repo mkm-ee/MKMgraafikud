@@ -92,12 +92,12 @@ koosta_naitajad <- function() {
   # Faili link leitakse andmestiku kirjeldusest pealkirja järgi, nii et Töötukassa
   # faili uuendamisel muutuv aadress päringut ei murra.
   tk_fail <- function(ds_id, muster) {
-    ds <- fromJSON(content(stop_for_status(GET(paste0("https://andmed.eesti.ee/api/datasets/", ds_id), timeout(60))),
+    ds <- fromJSON(content(get_kordustega(paste0("https://andmed.eesti.ee/api/datasets/", ds_id), "Töötukassa andmestik"),
                            as = "text", encoding = "UTF-8"), simplifyVector = FALSE)
     jaot <- Filter(function(x) grepl(muster, x$titleEt, ignore.case = TRUE), ds$distributions)
     if (!length(jaot) || !length(jaot[[1]]$accessUrls)) stop("Töötukassa failist puudub allalaadimise link (", muster, ").")
     tmp <- tempfile(fileext = ".xlsx")
-    stop_for_status(GET(jaot[[1]]$accessUrls[[1]], write_disk(tmp, overwrite = TRUE), timeout(180)))
+    get_kordustega(jaot[[1]]$accessUrls[[1]], "Töötukassa fail", write_disk(tmp, overwrite = TRUE), ooteaeg = 180)
     tmp
   }
   # Loeb kõik lehed, kus esimene veerg on kuupäev; tagastab p (YYYYMmm) + valitud veerud
