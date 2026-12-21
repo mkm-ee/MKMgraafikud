@@ -70,6 +70,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # Paigaldus on eraldi sammus, et paketi paigaldamisel poleks API võti keskkonnas; versioon on lukus
+      # ja paketi paigaldusskripte ei käivitata.
+      - name: Paigalda puppeteer
+        run: npm install --no-save --no-audit --no-fund --ignore-scripts puppeteer-core@25.19.0
+        continue-on-error: true
       - name: Koosta kokkuvõtete tekstid
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -77,8 +82,7 @@ jobs:
           AI_TEKSTID: ${{ vars.AI_TEKSTID }}
           TZ: Europe/Tallinn
         run: |
-          npm install --no-save --no-audit --no-fund puppeteer-core@25
-          node tools/ai_kokkuvotted.mjs .
+          node tools/ai_kokkuvotted.mjs . || echo "Tehisaru kokkuvõtted: skript ei käivitunud, vt sammu logi." >> hoiatused.txt
       # Andmed salvestatakse ainult main-harusse. Teistes harudes (testkäivitused)
       # kirjutatakse viimased perioodid logisse, et vältida andmefailide konflikte.
       - name: Testharu kokkuvõte
@@ -106,7 +110,7 @@ jobs:
         id: kontroll
         run: |
           if [ -s hoiatused.txt ]; then
-            echo "hoiatusi=$(wc -l < hoiatused.txt)" >> "$GITHUB_OUTPUT"
+            echo "hoiatusi=$(grep -c . hoiatused.txt)" >> "$GITHUB_OUTPUT"
             while IFS= read -r rida; do echo "::warning::$rida"; done < hoiatused.txt
           else
             echo "hoiatusi=0" >> "$GITHUB_OUTPUT"

@@ -561,8 +561,23 @@ function perLopp(s, key) {
   s.periods.forEach((x, i) => { const k = key(x); if (p.length && p.at(-1) === k) v[v.length - 1] = s.values[i]; else { p.push(k); v.push(s.values[i]); } });
   return { periods: p, values: v };
 }
+// Periood n sammu varem sama sageduse järgi, nt nihuta('2026M02', 12) -> '2025M02', nihuta('2026Q1', 1) -> '2025Q4'
+function nihuta(p, n) {
+  const m = /^(\d{4})(?:([MQS])(\d+))?$/.exec(p);
+  if (!m) return null;
+  if (!m[2]) return String(+m[1] - n);
+  const osi = { M: 12, Q: 4, S: 2 }[m[2]], k = +m[1] * osi + +m[3] - 1 - n, nr = k % osi + 1;
+  return `${Math.floor(k / osi)}${m[2]}${m[2] === 'M' ? String(nr).padStart(2, '0') : nr}`;
+}
+// Iga perioodi kohta väärtus lag sammu varem. Otsitakse perioodi, mitte järjekorranumbri järgi:
+// kui andmereas on auk, on tulemus null, mitte vale perioodi väärtus.
+function varasem(s, lag) {
+  const m = new Map(s.periods.map((p, i) => [p, s.values[i]]));
+  return s.periods.map((p) => { const v = m.get(nihuta(p, lag)); return v == null ? null : v; });
+}
 function muutus(s, lag) {
-  return { periods: s.periods.slice(lag), values: s.values.slice(lag).map((v, i) => (v == null || s.values[i] == null ? null : r1((v / s.values[i] - 1) * 100))) };
+  const e = varasem(s, lag);
+  return { periods: s.periods.slice(lag), values: s.values.slice(lag).map((v, i) => (v == null || e[i + lag] == null ? null : r1((v / e[i + lag] - 1) * 100))) };
 }
 const alates = (s, y) => { const i = s.periods.findIndex((p) => aasta(p) >= y); return i < 0 ? { periods: [], values: [] } : { periods: s.periods.slice(i), values: s.values.slice(i) }; };
 // Kilohind perioodi kaupa: väärtuste summa / koguste summa (mln € / mln kg = €/kg)
@@ -1610,9 +1625,10 @@ function headline(it) {
   const hinnang = it.est && it.y[i] == null ? ` (${it.estName || 'hinnang'})` : '';
   const per = it.per || (it.freq === 'Q' ? it.x[i] + ' kv' : it.x[i]) + hinnang;
   let delta = null;
-  const lag = { M: 12, Q: 4, H: 2, A: 1 }[it.freq];
-  if (it.head === 'level' && i - lag >= 0 && y[i - lag] != null) delta = sgn(v - y[i - lag], fmt) + (it.unit === '%' ? ' pp' : it.unit || '') + ' aastaga';
-  if (it.head === 'levelpct' && i - lag >= 0 && y[i - lag]) delta = sgn((v / y[i - lag] - 1) * 100) + ' % aastaga';
+  // Sama periood aasta varem sildi järgi (nt "okt 2026" -> "okt 2025"); kui seda reas pole, muutust ei näidata
+  const e = it.x.indexOf(String(it.x[i]).replace(/\d{4}/, (a) => a - 1)), enne = e < 0 || e === i ? null : y[e];
+  if (it.head === 'level' && enne != null) delta = sgn(v - enne, fmt) + (it.unit === '%' ? ' pp' : it.unit || '') + ' aastaga';
+  if (it.head === 'levelpct' && enne) delta = sgn((v / enne - 1) * 100) + ' % aastaga';
   return { big: (it.head === 'yoy' || it.head === 'custom' ? sgn(v, fmt) : fmt(v)), unit: it.unit.trim(), per, delta };
 }
 
@@ -2289,7 +2305,7 @@ const INDEKSI_LYHEND = { imd: 'IMD konkurentsivõime', gii: 'Globaalne innovatsi
 function koostaUlevaade(D) {
   const S = (k) => D.seeriad[k] || { periods: [], values: [] };
   const viim = (s, n = 1) => { const i = s.values.length - n; return i >= 0 && s.values[i] != null ? { p: s.periods[i], v: s.values[i] } : null; };
-  const aastaga = (s) => ({ periods: s.periods.slice(12), values: s.values.slice(12).map((v, i) => (v == null || !s.values[i] ? null : (v / s.values[i] - 1) * 100)) });
+  const aastaga = (s) => { const e = varasem(s, 12); return { periods: s.periods.slice(12), values: s.values.slice(12).map((v, i) => (v == null || !e[i + 12] ? null : (v / e[i + 12] - 1) * 100)) }; };
   const saba = (s, n) => s.values.slice(-n).filter((v) => v != null);
   // Väärtus täpselt aasta varem samas perioodis (nii 2026Q3 kui 2026M09 puhul)
   const aastaTagasi = (s, p) => { if (!p) return null; const i = s.periods.indexOf((+p.slice(0, 4) - 1) + p.slice(4)); return i >= 0 && s.values[i] != null ? s.values[i] : null; };
