@@ -287,7 +287,7 @@ Seadistamine GitHubis (*Settings → Secrets and variables → Actions*):
 | Nimi | Kus | Mille jaoks |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Secrets | API võti. Ilma selleta tekste ei uuendata (tuleb hoiatus). |
-| `AI_MUDEL` | Variables (valikuline) | Mudeli nimi, vaikimisi `claude-sonnet-5-5`. |
+| `AI_MUDEL` | Variables (valikuline) | Mudeli nimi, vaikimisi `claude-sonnet-5-6`. |
 | `AI_TEKSTID` | Variables (valikuline) | Väärtus `0` lülitab tehisaru tekstid välja ja leht läheb tagasi reeglipõhistele. |
 
 Maht on väike (viis päringut päevas, ainult andmete muutumisel), seega kulu on sendid kuus.
