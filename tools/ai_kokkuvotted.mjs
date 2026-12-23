@@ -89,7 +89,7 @@ const rasi = (s) => createHash('sha256').update(s, 'utf8').digest('hex').slice(0
 
 // Arvud tekstist võrreldaval kujul: "1 234,5" -> "1234,5", "7.90" -> "7,9", "2,0" -> "2"
 function arvud(t) {
-  return (t.replace(/(\d)[   ](?=\d{3}\b)/g, '$1').match(/\d+(?:[.,]\d+)?/g) || [])
+  return (t.replace(/(\d)[ \u00a0\u202f](?=\d{3}\b)/g, '$1').match(/\d+(?:[.,]\d+)?/g) || [])
     .map((a) => { const [tais, murd = ''] = a.replace('.', ',').split(','); const m = murd.replace(/0+$/, ''); return m ? `${tais},${m}` : tais; });
 }
 
