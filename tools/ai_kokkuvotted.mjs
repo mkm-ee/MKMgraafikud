@@ -21,7 +21,7 @@
  * Keskkonnamuutujad:
  *   ANTHROPIC_API_KEY  API võti (ilma selleta skript ei tee midagi)
  *   AI_TEKSTID=0       lüliti: tühjendab tekstid, leht läheb tagasi reeglipõhisele
- *   AI_MUDEL           mudeli nimi (vaikimisi claude-sonnet-5-5)
+ *   AI_MUDEL           mudeli nimi (vaikimisi claude-sonnet-5-6)
  *   AI_URL             API aadress (testimiseks)
  *   CHROME_PATH        brauseri asukoht, kui see pole tavapärases kohas
  */
@@ -37,7 +37,7 @@ const JUUR = resolve(process.argv[2] || '.');
 const DOCS = join(JUUR, 'docs');
 const FAIL = join(DOCS, 'data', 'aitekstid.json');
 const AJUTINE = join(DOCS, 'data', '.aitekstid.json.tmp');
-const MUDEL = process.env.AI_MUDEL || 'claude-sonnet-5-5';
+const MUDEL = process.env.AI_MUDEL || 'claude-sonnet-5-6';
 const API = process.env.AI_URL || 'https://api.anthropic.com/v1/messages';
 const VOTI = process.env.ANTHROPIC_API_KEY || '';
 // Tõsta seda, kui juhiseid või kontrolle muudetakse: siis kirjutatakse kõik tekstid uuesti,
@@ -89,7 +89,7 @@ const rasi = (s) => createHash('sha256').update(s, 'utf8').digest('hex').slice(0
 
 // Arvud tekstist võrreldaval kujul: "1 234,5" -> "1234,5", "7.90" -> "7,9", "2,0" -> "2"
 function arvud(t) {
-  return (t.replace(/(\d)[   ](?=\d{3}\b)/g, '$1').match(/\d+(?:[.,]\d+)?/g) || [])
+  return (t.replace(/(\d)[ \u00a0\u202f](?=\d{3}\b)/g, '$1').match(/\d+(?:[.,]\d+)?/g) || [])
     .map((a) => { const [tais, murd = ''] = a.replace('.', ',').split(','); const m = murd.replace(/0+$/, ''); return m ? `${tais},${m}` : tais; });
 }
 
