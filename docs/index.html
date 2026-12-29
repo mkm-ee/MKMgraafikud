@@ -32,7 +32,7 @@ body { margin: 0; }
   --chip: #EBF0F6;
   --mid: #EEF0F3;
   --dark-line: #2B3445;
-  --hea: #1B7F5C;
+  --hea: #1B7F5C; --keskmine: #E3B23C;
   --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --f-body: "Source Sans 3", "Segoe UI", Arial, sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -42,14 +42,14 @@ body { margin: 0; }
     --bg: #0D1424; --surface: #141E33; --fg: #E6EAF2; --muted: #9AA5BA;
     --line: #253150; --grid: #1F2A43; --band: #0A1222; --band-fg: #EEF1F7; --band-muted: #8D99B0;
     --accent: #4FA3EE; --s1: #4FA3EE; --s2: #C27E1C; --s3: #14A493; --s4: #A07AD8; --s5: #DB6A7E; --neg: #E07A62;
-    --peer: #6C7790; --chip: #1C2740; --mid: #26314A; --dark-line: #C9D1DE; --hea: #35B58A; color-scheme: dark;
+    --peer: #6C7790; --chip: #1C2740; --mid: #26314A; --dark-line: #C9D1DE; --hea: #35B58A; --keskmine: #D9A93A; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0D1424; --surface: #141E33; --fg: #E6EAF2; --muted: #9AA5BA;
   --line: #253150; --grid: #1F2A43; --band: #0A1222; --band-fg: #EEF1F7; --band-muted: #8D99B0;
   --accent: #4FA3EE; --s1: #4FA3EE; --s2: #C27E1C; --s3: #14A493; --s4: #A07AD8; --s5: #DB6A7E; --neg: #E07A62;
-  --peer: #6C7790; --chip: #1C2740; --mid: #26314A; --dark-line: #C9D1DE; --hea: #35B58A; color-scheme: dark;
+  --peer: #6C7790; --chip: #1C2740; --mid: #26314A; --dark-line: #C9D1DE; --hea: #35B58A; --keskmine: #D9A93A; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -2360,16 +2360,18 @@ function sade(arr, cls) { // sparkline SVG-na: värv tuleb CSS-ist, seega järgi
   const pt = arr.map((v, i) => `${(i / (arr.length - 1) * w).toFixed(1)},${(h - 3 - (hi === lo ? 0.5 : (v - lo) / (hi - lo)) * (h - 8)).toFixed(1)}`);
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true" class="${cls}"><polygon points="0,${h} ${pt.join(' ')} ${w},${h}" fill="currentColor" opacity=".09"/><polyline points="${pt.join(' ')}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
 }
-function moodik(v, lo = 70, hi = 130, kesk = 100, vorm = (x) => x) { // poolring: skaala lo..hi, märk pikaajalisel keskmisel
+// Poolring: skaala lo..hi, märk pikaajalisel keskmisel. Kaar on värviskaala punasest roheliseni:
+// hea = 1, kui kõrge väärtus on hea (roheline paremal), −1, kui madal on hea (roheline vasakul)
+function moodik(v, lo = 70, hi = 130, kesk = 100, vorm = (x) => x, hea = 1) {
   const r = 90, cx = 110, cy = 105, osa = (x) => Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
   const pt = (f, rr = r) => [cx - rr * Math.cos(Math.PI * f), cy - rr * Math.sin(Math.PI * f)].map((x) => x.toFixed(1)).join(' ');
-  const f = osa(v), k = osa(kesk);
+  const f = osa(v), k = osa(kesk), id = hea > 0 ? 'mk-korge-hea' : 'mk-madal-hea';
   return `<svg viewBox="0 -22 220 144" aria-hidden="true">
-    <path d="M ${pt(0)} A ${r} ${r} 0 0 1 ${pt(1)}" fill="none" stroke="var(--grid)" stroke-width="13" stroke-linecap="round"/>
-    <path d="M ${pt(0)} A ${r} ${r} 0 0 1 ${pt(f)}" fill="none" stroke="var(--s1)" stroke-width="13" stroke-linecap="round"/>
+    <defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${cx - r}" y1="0" x2="${cx + r}" y2="0"><stop offset="0" style="stop-color:var(${hea > 0 ? '--neg' : '--hea'})"/><stop offset=".5" style="stop-color:var(--keskmine)"/><stop offset="1" style="stop-color:var(${hea > 0 ? '--hea' : '--neg'})"/></linearGradient></defs>
+    <path d="M ${pt(0)} A ${r} ${r} 0 0 1 ${pt(1)}" fill="none" stroke="url(#${id})" stroke-width="13" stroke-linecap="round"/>
     <path d="M ${pt(k, r + 10)} L ${pt(k, r + 19)}" stroke="var(--fg)" stroke-width="2"/>
     <text x="${pt(k, r + 30).split(' ')[0]}" y="${(+pt(k, r + 30).split(' ')[1] + 4).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--fg)" font-family="var(--f-mono)">${vorm(kesk)}</text>
-    <circle cx="${pt(f).split(' ')[0]}" cy="${pt(f).split(' ')[1]}" r="8" fill="var(--surface)" stroke="var(--s1)" stroke-width="4"/>
+    <circle cx="${pt(f).split(' ')[0]}" cy="${pt(f).split(' ')[1]}" r="8" fill="var(--surface)" stroke="var(--fg)" stroke-width="4"/>
     <text x="${pt(0, r).split(' ')[0]}" y="121" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--f-mono)">${vorm(lo)}</text>
     <text x="${pt(1, r).split(' ')[0]}" y="121" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--f-mono)">${vorm(hi)}</text>
   </svg>`;
@@ -2441,7 +2443,7 @@ function buildUlevaade() {
     const m = el('section', 'ul-kaart ul-moodik');
     m.setAttribute('aria-label', `Elektri börsihind ${e.tana ? 'täna' : kp}: ${f0(e.v)} eurot megavatt-tunni kohta. ${tekst} Viimase aasta mediaan on ${f0(e.med)}.`);
     m.innerHTML = `<p class="ul-silt">Elektri börsihind · ${e.tana ? 'täna' : esc(kp)}</p>
-      <div class="mk">${moodik(e.pr, 0, 100, 50, sildid)}<div class="mv">${f0(e.v)}<small>€/MWh</small></div></div>
+      <div class="mk">${moodik(e.pr, 0, 100, 50, sildid, -1)}<div class="mv">${f0(e.v)}<small>€/MWh</small></div></div>
       <div class="mt"><p>${tekst} Viimase 365 päeva mediaan on ${f0(e.med)}&nbsp;€/MWh.</p>
       <p class="ul-meta">Nord Pooli järgmise päeva turu päeva keskmine hind Eesti hinnapiirkonnas, käibemaksu ja võrgutasudeta (Eleringi andmed).</p></div>`;
     moodikud.append(m);
