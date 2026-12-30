@@ -8,7 +8,7 @@ Avalik näidikulaud. Avaleht on **Ülevaade**: automaatne kokkuvõte, majandusus
 4. **Rahvusvaheline võrdlus**: 26 näitajat Eurostati ja Euroopa Keskpanga andmetel Eesti, Läti, Leedu, Soome ja Rootsi kohta. Need on vahekaardi 2 näitajad, millel on Eurostatis võrreldav vaste (sh Statistikaameti näitajate vasted, nt ühtlustatud THI, tööjõukulu indeks).
 5. **Teiste asutuste ülevaated**: lingid teiste asutuste majandusnäitajatele, prognoosidele ja analüüsidele.
 
-Andmed uuendatakse automaatselt tööpäeviti GitHub Actionsiga. Leht on staatiline: HTML, JavaScript ja JSON-failid, ilma serverita. Graafikud on tehtud ECharts'iga (Apache 2.0).
+Andmed uuendatakse automaatselt tööpäeviti GitHub Actionsiga, avalehe elektri börsihind ka nädalavahetusel. Leht on staatiline: HTML, JavaScript ja JSON-failid, ilma serverita. Graafikud on tehtud ECharts'iga (Apache 2.0).
 
 ## Kuidas see töötab
 
@@ -30,6 +30,7 @@ andmed/indeksid*.csv     ──┘   (GitHub Actions,                  (GitHub P
 | Fail | Mis see on |
 |---|---|
 | `R/uuenda.R` | Peaskript. Käivitab kõik ja kirjutab `docs/data/*.json`. |
+| `R/uuenda_elekter.R` | Nädalavahetuse uuendus: ainult avalehe elektri börsihind (`naitajad.json` väli `elekter_paev`). |
 | `R/naitajad.R` | 15 majandusnäitaja päringud (Statistikaamet PXWeb, Eurostat). |
 | `R/majandusplaaniindeks_sca.R` | Majandusplaaniindeksi arvutus. Sinu skript, ainus muudatus on lõpus: Exceli, RDS-i ja jooniste asemel kirjutatakse JSON. |
 | `R/vordlus.R` | Rahvusvahelise võrdluse andmed Eurostatist (`docs/data/vordlus.json`). Riike saab muuta muutujas `VORDLUS_RIIGID`. |
@@ -70,7 +71,9 @@ Rootsi lisamiseks on vaja ENTSO-E läbipaistvusplatvormi API-võtit.
 * Avalehe mõõdikus on Eesti tänase päeva keskmine hind ja see, kui suur osa viimase 365 päeva
   päevahindadest on sellest madalamad (protsentiil; poolringi keskel on aasta mediaan).
   Päevahinnad on `naitajad.json` väljal `elekter_paev` (viimased 400 päeva). Kui tänast hinda
-  failis pole (nt nädalavahetusel), näidatakse viimast päeva koos kuupäevaga.
+  failis pole (nt uuendus ebaõnnestus), näidatakse viimast päeva koos kuupäevaga.
+* Laupäeval ja pühapäeval uuendatakse ainult need päevahinnad (`R/uuenda_elekter.R`). Kuu keskmised ja
+  kõik muud näitajad, tehisaru tekstid ning lehe kuupäev „andmed seisuga" jäävad viimase täisuuenduse seisu.
 * Nord Pooli enda andmeportaalist andmeid ei võeta: avalik edasilevitamine vajab tasulist litsentsi.
 
 ## Regionaalne statistika (vahekaart)
@@ -374,7 +377,9 @@ Anna veebimeeskonnale fail `mkm-ee/manustamine.html`. Selles on:
 
 ## Igapäevane töö
 
-**Midagi ei ole vaja teha.** Robot käivitub tööpäeviti kell 8.05 Eesti aja järgi, nii suvel kui talvel. Uued andmed salvestatakse ja leht avaldatakse automaatselt.
+**Midagi ei ole vaja teha.** Robot käivitub tööpäeviti kell 8.05 Eesti aja järgi, nii suvel kui talvel. Uued andmed salvestatakse ja leht avaldatakse automaatselt. Laupäeval ja pühapäeval uuendab robot ainult avalehe elektri börsihinna.
+
+Käsitsi käivitamisel (**Run workflow**) saab valida ulatuse: `automaatne` (nädalavahetusel ainult elektrihind, muidu kõik), `koik` või `elekter`. Failide muutmine ja vormid käivitavad alati täisuuenduse, ka nädalavahetusel.
 
 Kui GitHub saadab teavituse „Run failed“:
 

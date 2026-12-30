@@ -1,13 +1,20 @@
 name: Uuenda andmed ja avalda
 
 on:
-  # Uuendus tööpäeviti kell 8.05 Eesti aja järgi. GitHubi cron on UTC-s ega tunne suveaega,
+  # Uuendus iga päev kell 8.05 Eesti aja järgi: tööpäeviti kõik andmed, laupäeval ja pühapäeval
+  # ainult elektri börsihind (R/uuenda_elekter.R). GitHubi cron on UTC-s ega tunne suveaega,
   # seepärast on kaks aega: 5.05 UTC (suveaeg, UTC+3) ja 6.05 UTC (talveaeg, UTC+2).
   # Töö "kell" laseb neist läbi ainult selle, mis parajasti vastab Eesti kellale 8.05.
   schedule:
-    - cron: "5 5 * * 1-5"
-    - cron: "5 6 * * 1-5"
+    - cron: "5 5 * * *"
+    - cron: "5 6 * * *"
   workflow_dispatch:
+    inputs:
+      ulatus:
+        description: "Mida uuendada (automaatne: nädalavahetusel ainult elektrihind, muidu kõik)"
+        type: choice
+        options: [automaatne, koik, elekter]
+        default: automaatne
   push:
     branches: [main]
     paths: ["andmed/**", "docs/**", "R/**", ".github/workflows/**"]
@@ -27,17 +34,29 @@ jobs:
     timeout-minutes: 2
     outputs:
       kaivita: ${{ steps.k.outputs.kaivita }}
+      ulatus: ${{ steps.k.outputs.ulatus }}
     steps:
       - id: k
         env:
           AJAKAVA: ${{ github.event.schedule }}
+          SUNDMUS: ${{ github.event_name }}
+          VALIK: ${{ inputs.ulatus }}
         run: |
           nihe=$(TZ=Europe/Tallinn date +%z)   # +0300 suveajal, +0200 talveajal
           kaivita=true                          # käsitsi käivitus ja push lähevad alati läbi
-          if [ "$AJAKAVA" = "5 5 * * 1-5" ] && [ "$nihe" != "+0300" ]; then kaivita=false; fi
-          if [ "$AJAKAVA" = "5 6 * * 1-5" ] && [ "$nihe" != "+0200" ]; then kaivita=false; fi
-          echo "Ajakava: '${AJAKAVA:-puudub}', Eesti aja nihe: $nihe, käivitan: $kaivita"
+          if [ "$AJAKAVA" = "5 5 * * *" ] && [ "$nihe" != "+0300" ]; then kaivita=false; fi
+          if [ "$AJAKAVA" = "5 6 * * *" ] && [ "$nihe" != "+0200" ]; then kaivita=false; fi
+          # Ulatus: push (nt käsitsi muudetud CSV) uuendab alati kõik, käsitsi käivitamisel kehtib valik
+          ulatus=koik
+          if [ "$SUNDMUS" != "push" ]; then
+            case "$VALIK" in
+              koik|elekter) ulatus=$VALIK ;;
+              *) if [ "$(TZ=Europe/Tallinn date +%u)" -ge 6 ]; then ulatus=elekter; fi ;;
+            esac
+          fi
+          echo "Ajakava: '${AJAKAVA:-puudub}', Eesti aja nihe: $nihe, käivitan: $kaivita, ulatus: $ulatus"
           echo "kaivita=$kaivita" >> "$GITHUB_OUTPUT"
+          echo "ulatus=$ulatus" >> "$GITHUB_OUTPUT"
 
   uuenda:
     needs: kell
@@ -63,19 +82,24 @@ jobs:
           TZ: Europe/Tallinn
           LANG: C.UTF-8
           UUENDUSE_TAHTAEG_MIN: "33"
-        run: Rscript R/uuenda.R
+          SKRIPT: ${{ needs.kell.outputs.ulatus == 'elekter' && 'R/uuenda_elekter.R' || 'R/uuenda.R' }}
+        run: Rscript "$SKRIPT"
       # Kokkuvõtvad lõigud kirjutab tehisaru juba uuendatud andmete põhjal (docs/data/aitekstid.json).
       # Ebaõnnestumine ei peata uuendust: kehtima jääb eelmine tekst, selle puudumisel reeglipõhine.
       # Lüliti: repo muutuja AI_TEKSTID=0 lülitab tehisaru tekstid välja, AI_MUDEL valib mudeli.
+      # Ainult elektrihinna uuendusel jäetakse need sammud vahele.
       - uses: actions/setup-node@v4
+        if: needs.kell.outputs.ulatus == 'koik'
         with:
           node-version: "22"
       # Paigaldus on eraldi sammus, et paketi paigaldamisel poleks API võti keskkonnas; versioon on lukus
       # ja paketi paigaldusskripte ei käivitata.
       - name: Paigalda puppeteer
+        if: needs.kell.outputs.ulatus == 'koik'
         run: npm install --no-save --no-audit --no-fund --ignore-scripts puppeteer-core@25.19.0
         continue-on-error: true
       - name: Koosta kokkuvõtete tekstid
+        if: needs.kell.outputs.ulatus == 'koik'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           AI_MUDEL: ${{ vars.AI_MUDEL }}

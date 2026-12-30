@@ -73,7 +73,7 @@ jobs:
       # Roboti enda push teisi workflow'sid ei käivita, seepärast käivitatakse lehe uuendus eraldi.
       - name: Käivita lehe uuendus
         if: steps.vorm.outputs.kood == '0' && steps.vorm.outputs.muutus == 'true'
-        run: gh workflow run uuenda.yml --repo "$GITHUB_REPOSITORY" --ref main
+        run: gh workflow run uuenda.yml --repo "$GITHUB_REPOSITORY" --ref main -f ulatus=koik
 
       - name: Vasta sissekandele
         if: always() && steps.oigus.outputs.ok == 'true'
