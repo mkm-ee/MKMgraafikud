@@ -26,6 +26,7 @@ andmeallikad (Statistikaamet, Eurostat, ECB, EMTA, Maailmapank, Elering, IMF Por
 | Koht | Mis seal on |
 |---|---|
 | `R/uuenda.R` | Peaskript, käivitab kõik osad järjekorras. Käivita repo juurkaustast. |
+| `R/uuenda_elekter.R` | Nädalavahetuse uuendus: ainult avalehe elektri börsihind (`elekter_paev`). |
 | `R/abi.R` | Abifunktsioonid: päringud, teisendused, kontrollid, failide kirjutamine. Uus abifunktsioon käib siia. |
 | `R/naitajad.R`, `R/vordlus.R`, `R/indeksid.R` | Kolm väljundfaili koostajat. |
 | `R/majandusplaaniindeks_sca.R` | Majandusplaaniindeks (ESI ja tootmisvõimsus otse Eurostatist). |
@@ -92,6 +93,8 @@ ainult koodi lugemisest ei piisa, sest vead tulevad välja alles joonistamisel.
 * **GitHubi `schedule` hilineb** selles repos tundide kaupa, seetõttu käivitab hommikuse jooksu
   väline ajastatud ülesanne. `uuenda.yml`-i `kell` töö valib kahest cron-ist selle, mis vastab
   Eesti aja järgi kella 8.05-le.
+* **Nädalavahetusel** (Eesti aja järgi) uuendatakse ainult elektri börsihind: `kell` töö annab väljundi
+  `ulatus` (`koik` või `elekter`). Push ja vormid teevad alati täisuuenduse; käsitsi käivitamisel saab valida.
 * **Aeglased või maas allikad:** `R/abi.R`-is on Statistikaameti ja Eurostati katkesti (pärast mõnda
   järjestikust ebaõnnestumist jäetakse selle allika ülejäänud päringud vahele) ja üldine tähtaeg
   `UUENDUSE_TAHTAEG_MIN` (Actionsis 33 min töö algusest), et töö jõuaks enne GitHubi 45 minuti

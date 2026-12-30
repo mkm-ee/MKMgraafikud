@@ -1300,6 +1300,38 @@ kirjuta_json <- function(x, fail) {
   invisible(TRUE)
 }
 
+# Vahetab failis naitajad.json ainult välja elekter_paev (nädalavahetuse uuendus, vt
+# R/uuenda_elekter.R). Asendus tehakse tekstis, et ülejäänud fail, ka "uuendatud", jääks bait-baidilt
+# samaks. Uued päevad peavad ulatuma vähemalt sama kaugele kui failis olevad.
+# Tagastab (nähtamatult) TRUE, kui fail kirjutati.
+kirjuta_elekter_paev <- function(uus, fail = "naitajad.json") {
+  tee <- file.path(DATA_DIR, fail)
+  n <- length(uus$paevad)
+  if (!n || length(uus$ee) != n || anyNA(uus$ee)) stop("päevahinnad puuduvad või on poolikud")
+  if (any(uus$ee < -500 | uus$ee > 5000)) stop("päevahind on väljaspool mõistlikku vahemikku")
+  vana <- loe_json(fail)$elekter_paev
+  if (length(vana$paevad)) {
+    if (max(uus$paevad) < max(vana$paevad)) stop("viimane päev ", max(uus$paevad), " on varasem kui failis (", max(vana$paevad), ")")
+    if (n < 0.9 * length(vana$paevad)) stop("päevi on ", n, ", eelmisel korral ", length(vana$paevad))
+  }
+  tekst <- paste(readLines(tee, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  koht <- gregexpr('"elekter_paev":\\{[^{}]*\\}', tekst)
+  if (length(regmatches(tekst, koht)[[1]]) != 1) stop("välja elekter_paev ei leitud failist ", tee)
+  uus_tekst <- tekst
+  regmatches(uus_tekst, koht) <- list(paste0('"elekter_paev":', as.character(toJSON(
+    list(paevad = I(uus$paevad), ee = I(uus$ee)), auto_unbox = TRUE, digits = NA))))
+  if (identical(uus_tekst, tekst)) {
+    message("Muutusteta: ", tee)
+    return(invisible(FALSE))
+  }
+  if (!validate(uus_tekst)) stop("tulemus ei ole korrektne JSON")
+  tmp <- file.path(DATA_DIR, paste0(".", fail, ".tmp"))
+  writeLines(uus_tekst, tmp, useBytes = TRUE)
+  file.rename(tmp, tee)
+  message("Kirjutatud: ", tee, " (ainult elekter_paev)")
+  invisible(TRUE)
+}
+
 # ---- Muudatuste logi ---------------------------------------------------------
 # Võrdleb värskelt arvutatud näitajaid eelmise failiga ja kirjutab muudatused
 # faili uuendused.json: mis seeria sai uue perioodi ja mille varasem väärtus
