@@ -486,6 +486,13 @@ koosta_naitajad <- function() {
     s
   }, c(-2, 30))
 
+  # ---- Kaardimaksed (Eesti Pank): käive mln €, arv mln tk -------------------------
+  for (mis in c("kaive", "arv")) for (osa_nimi in c("kokku", "myygikoht", "veeb")) local({
+    veerg <- paste0(mis, "_", osa_nimi)
+    lisa(paste0("kaart_", veerg, "_m"), function() { d <- ep_kaardimaksed(); seeria(d$per, d[[veerg]]) },
+         if (mis == "kaive") c(1, 10000) else c(0.1, 1000))
+  })
+
   # ---- Elektri börsihind (Elering / Nord Pool), €/MWh ---------------------------
   lisa("elekter_m", function() {
     s <- elering_kuud()[["EE"]]

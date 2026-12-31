@@ -246,6 +246,20 @@
    "kirjeldus": "Jaekaubandusettevõtete (v.a mootorsõidukid ja mootorrattad, EMTAK G47) müügitulu mahuindeksi muutus püsivhindades võrreldes eelmise aasta sama perioodiga. Pealkirjas on lisaks müügitulu jooksevhindades.",
    "miks": "Kuine jaemüük on üks kiiremaid sisetarbimise näitajaid ja aitab märgata kodumajapidamiste kulutuste pöördeid enne kvartaalseid rahvamajanduse arvepidamise andmeid."
   },
+  "69": {
+   "valdkond": "Majanduskasv, tootmine ja tarbimine",
+   "peamine": false,
+   "nimi": "Kaardimaksete käive",
+   "kirjeldus": "Eestis välja antud pangakaartidega müügikohtades ja internetis tehtud maksete summa jooksevhindades, mln eurot",
+   "miks": "Kiire märk eraisikute ja ettevõtete kulutustest; hõlmab lisaks kaupadele ka teenuseid ja oste välismaal, mida jaemüük ei näita"
+  },
+  "70": {
+   "valdkond": "Majanduskasv, tootmine ja tarbimine",
+   "peamine": false,
+   "nimi": "Kaardimaksete arv",
+   "kirjeldus": "Eestis välja antud pangakaartidega müügikohtades ja internetis tehtud maksete arv, mln tehingut",
+   "miks": "Näitab ostude sagedust, mida hinnatõus otseselt ei mõjuta; koos käibega saab hinnata, kas kasvab ostude arv või keskmine summa"
+  },
   "14b": {
    "valdkond": "Tööturg ja palgad",
    "peamine": true,
