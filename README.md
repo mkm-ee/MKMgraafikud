@@ -56,6 +56,13 @@ andmed/indeksid*.csv     ──┘   (GitHub Actions,                  (GitHub P
 | `mkm-ee/manustamine.html` | Koodijupp mkm.ee veebimeeskonnale. |
 
 
+## Kuuvaate periood
+
+Lehel „Majanduse graafikud" näitab kuuvaade vaikimisi viimast 3 aastat; valida saab ka 5 aastat või
+kogu rea alates 2019. aastast. Valik muudab ainult graafikut: pealkirja arvud ja tabel tehakse täisrea
+pealt. Valitud periood on kirjas kaardi sildil. Kogu rea vaates joonistatakse aastamuutused tulpade
+asemel joonena, sest ligi sada tulpa jääks mõne piksli laiuseks (`kuuVaade` failis `docs/index.html`).
+
 ## Elektri börsihind
 
 Näitaja 37 on Nord Pooli järgmise päeva turu hind (€/MWh), mis laaditakse Eleringi avalikust
