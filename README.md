@@ -155,6 +155,18 @@ Nasdaq Baltic statistikalehe liidesed, võtit pole vaja (`R/abi.R`: `nasdaq_inde
   (`NASDAQ_KAP_EELARVE_S`), nii et ajalugu täitub esimestel päevadel järk-järgult.
 * Kvartali ja aasta vaade on perioodi viimane väärtus (`perLopp` lehel).
 
+## Kaardimaksed (näitajad 69, 70)
+
+Eesti Panga statistikamooduli avalik API, võtit pole vaja (`R/abi.R`: `ep_kaardimaksed`), aruanne 2219
+„Tehingud pangakaartidega", kuuandmed, avaldatakse järgmise kuu lõpus. Lubatud on 20 päringut minutis, kasutame ühte.
+
+* **69 käive** (`kaart_kaive_*_m`, mln €) ja **70 arv** (`kaart_arv_*_m`, mln tk): Eestis välja antud
+  deebet- ja krediitkaardid, maksed Eestis ja välismaal. `myygikoht` + `veeb` (e-kaubandus) = `kokku`;
+  sularahatehingud ja välismaa kaartide maksed Eestis on välja jäetud.
+* Internetimaksete rida tõuseb 2020. aasta jaanuaris hüppeliselt (arv 1,6 → 2,6 mln).
+* EKP avaldab sama teema andmeid (`PAY`, `CP0`) ainult kvartali kaupa ja alates 2022. aastast, seepärast
+  seda ei kasutata.
+
 ## Lennu- ja laevareisijad (näitajad 64, 65)
 
 * **64 lennureisijad** (`lennureisijad_m`, tuhat kuus): Eurostat `avia_paoc`, `geo=EE`, `tra_meas=PAS_CRD`

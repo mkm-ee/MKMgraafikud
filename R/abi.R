@@ -287,6 +287,57 @@ emta_maksuvolg <- function(katseid = 3) {
 # majandusplaaniindeks). Varem kasutatud teibs070 on korrigeerimata.
 VOIMSUS_FILTRID <- list(indic = "BS-ICU-PC", s_adj = "SA", freq = "Q")
 
+# ---- Eesti Pank: kaardimaksed --------------------------------------------------
+# Statistikamooduli avalik API (juhend: https://statistika.eestipank.ee/et/api), aruanne 2219
+# "Tehingud pangakaartidega". Eestis välja antud kaardid (Residendid), deebet- ja krediitkaardid
+# kokku, maksed nii Eestis kui ka välismaal. Kokku = müügikohas + e-kaubanduses.
+# Tagastab data.frame: per, kaive_*, arv_* (*: kokku, myygikoht, veeb); käive mln €, arv mln tk.
+EP_API <- "https://statistika.eestipank.ee/spring/getReportJson"
+EP_KAARDID <- 2219
+.ep_malu <- new.env(parent = emptyenv())
+# Tulemus (ka viga) jäetakse käivituse ajaks meelde: kuus seeriat tulevad ühest päringust ja
+# mittevastav allikas ei tohi uuendust mitu korda kinni hoida.
+ep_kaardimaksed <- function() {
+  if (is.null(.ep_malu$kaardid)) {
+    .ep_malu$kaardid <- tryCatch(
+      ep_loe_kaardid(http_json(paste0(EP_API, "?id=", EP_KAARDID, "&lng=et"), katseid = 2, ooteaeg = 60, lihtsusta = FALSE)),
+      error = function(e) e)
+  }
+  if (inherits(.ep_malu$kaardid, "condition")) stop(.ep_malu$kaardid)
+  .ep_malu$kaardid
+}
+ep_loe_kaardid <- function(j) {
+  veerud <- j$body$table$columns
+  if (!length(veerud)) stop("Eesti Pank: aruandes ", EP_KAARDID, " pole andmeid.")
+  osad <- list(myygikoht = "Kaardimakse müügikohas", veeb = "E-kaubanduse kaarditehing")
+  # Ühe mõõdiku read -> summa deebet + krediit; puuduv rida või väärtus annab NA
+  summa <- function(read, liik) {
+    v <- vapply(c("Deebetkaart", "Krediitkaart"), function(kaart) {
+      voti <- c("Residendid", kaart, liik, "KOKKU")
+      for (r in read) if (identical(as.character(unlist(r$labels)), voti)) {
+        x <- r$data$value
+        return(if (is.numeric(x)) as.numeric(x) else NA_real_)
+      }
+      NA_real_
+    }, numeric(1))
+    sum(v)
+  }
+  read <- lapply(veerud, function(k) {
+    if (!grepl("^\\d{2}\\.\\d{4}$", k$name) || as.integer(substr(k$name, 4, 7)) < ALGUS) return(NULL)
+    rida <- list(per = paste0(substr(k$name, 4, 7), "M", substr(k$name, 1, 2)))
+    for (m in list(c("kaive", "^Käive .*miljon eurot", 1), c("arv", "^Tehingute arv .*tuh tk", 1000))) {
+      alam <- Filter(function(a) grepl(m[2], a$name), k$columns)
+      if (length(alam) != 1) stop("Eesti Pank: veerg \"", m[1], "\" puudub või selle ühik on muutunud (", k$name, ").")
+      for (o in names(osad)) rida[[paste0(m[1], "_", o)]] <- summa(alam[[1]]$rows, osad[[o]]) / as.numeric(m[3])
+      rida[[paste0(m[1], "_kokku")]] <- rida[[paste0(m[1], "_myygikoht")]] + rida[[paste0(m[1], "_veeb")]]
+    }
+    as.data.frame(rida)
+  })
+  d <- do.call(rbind, read)
+  if (is.null(d) || all(is.na(d$kaive_kokku))) stop("Eesti Pank: kaardimaksete ridu ei leitud, aruande ülesehitus võib olla muutunud.")
+  d
+}
+
 # ---- Euroopa Keskpank (ECB Data Portal) -------------------------------------
 # Üks päring mitme riigi kohta -> nimega list seeriatest (NULL, kui riigil seda rida pole).
 #   voog: andmevoog, nt "MIR" (rahaloomeasutuste intressimäärad)

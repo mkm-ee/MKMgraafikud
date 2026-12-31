@@ -446,7 +446,7 @@ footer a { color: var(--muted); }
 
 <footer class="gutter">
   <div class="inner">
-    <p>Allikad: Statistikaamet (andmed.stat.ee, CC BY 4.0), Eurostat, Euroopa Keskpank, Elering (Nord Pooli elektrihinnad), IMF PortWatch (UN Global Platform), Maksu- ja Tolliamet, Euroopa Komisjon, IMD, WIPO, Tax Foundation, Transparency International, Heritage Foundation. Lingid on iga kaardi all.</p>
+    <p>Allikad: Statistikaamet (andmed.stat.ee, CC BY 4.0), Eurostat, Euroopa Keskpank, Eesti Pank, Elering (Nord Pooli elektrihinnad), IMF PortWatch (UN Global Platform), Maksu- ja Tolliamet, Euroopa Komisjon, IMD, WIPO, Tax Foundation, Transparency International, Heritage Foundation. Lingid on iga kaardi all.</p>
     <p>Andmeid uuendatakse automaatselt tööpäeviti, elektri börsihinda avalehel ka nädalavahetusel. Edetabelid uuendatakse käsitsi pärast nende avaldamist.</p>
   </div>
 </footer>
@@ -501,7 +501,7 @@ const SEERIA_NAITAJA = {
   kapital_q_osa: ['18', '%'], kapital_a_osa: ['18', '%'], kapital_q_yoy: '18', kapital_a_yoy: '18',
   ai_a_ee: ['19', '%'], palgalohe_a_ee: ['68', '%'],
   jae_q_G45_47: ['20', '%'], jae_q_G45: ['20', '%'], jae_q_G47: ['20', '%'],
-  jaem_m_idx: '20b', jaem_m_eur: ['20b', ' mln €'],
+  jaem_m_idx: '20b', jaem_m_eur: ['20b', ' mln €'], kaart_kaive_kokku_m: ['69', ' mln €'], kaart_arv_kokku_m: ['70', ' mln tk'],
   hoive_q_1574: ['21', '%'], hoive_q_2064: ['21', '%'], mitteakt_q: ['22', '%'],
   ppi_m_kokku: '23', ppi_m_c: '23', ppi_a_kokku: '23', ppi_a_c: '23',
   saast_a: ['26', '%'], ehitusload_q: ['27', ''], kasutusload_q: ['47', ''], synnid_m: ['49', ''], surmad_m: ['51', ''], mitteelamud_ehitus_q: ['48', ' tuh m²'], mitteelamud_kasutus_q: ['48', ' tuh m²'],
@@ -601,6 +601,8 @@ function skpRida(S) {
 }
 const SA = (t) => `https://andmed.stat.ee/et/stat/${t}`;
 const ALGUS = 2019; // kuu- ja kvartalivaadete algusaasta
+const EP_KAART = 'https://statistika.eestipank.ee/et/p/965/r/2410/2219';
+const KAART_MARKUS = 'Eestis välja antud deebet- ja krediitkaartidega tehtud maksed Eestis ja välismaal, ilma sularahatehinguteta. Kasvu mõjutab ka sularaha asendumine kaardiga. Internetimaksete tase tõusis 2020. aasta jaanuaris hüppeliselt. Pealkirjas muutus aastaga.';
 
 function koostaGrupid(D, META) {
   const S = (k) => D.seeriad[k] || { periods: [], values: [] };
@@ -617,6 +619,14 @@ function koostaGrupid(D, META) {
   const sadamF = (alg, kooS, extra = {}) => {
     const e = kooS(alg('sadam_eksport_m')), im = kooS(alg('sadam_import_m')), k = sumS(e, im);
     return xy(k, { series: [{ name: 'Eksport', y: joonda(k.periods, e), c: '--s1' }, { name: 'Import', y: joonda(k.periods, im), c: '--s2' }], ...extra });
+  };
+  // Kaardimaksed: pealkiri on kokku, joontena ka makseviisid. mis: 'kaive' või 'arv'
+  const kaartF = (mis) => {
+    const tee = (alg, kooS, extra) => {
+      const [k, m, v] = ['kokku', 'myygikoht', 'veeb'].map((o) => kooS(alg(`kaart_${mis}_${o}_m`)));
+      return xy(k, { series: [{ name: 'Kokku', y: k.values, c: '--dark-line' }, { name: 'Müügikohas', y: joonda(k.periods, m), c: '--s1' }, { name: 'Internetis', y: joonda(k.periods, v), c: '--s2' }], ...extra });
+    };
+    return { M: tee(Q, (s) => s), Q: tee(Q, kuuKv, { note: 'Kvartal on kuude summa.' }), A: tee(S, (s) => koonda(s, aKey, 12, sum), { note: 'Aasta on kuude summa. Poolikut aastat ei näidata.' }) };
   };
   // Automatiseerimisseadmed: pealkiri on netoimport (import − eksport), joontena ka import ja eksport
   const automF = (alg, kooS, extra = {}) => {
@@ -837,6 +847,10 @@ function koostaGrupid(D, META) {
     { nr: '20', unitChip: '%, aasta varem', kind: 'tulbad', unit: '%', head: 'yoy',
       F: { Q: xy(Q('jae_q_G47'), { series: [{ name: 'Jaekaubandus (G47)', y: Q('jae_q_G47').values, c: '--s1' }, { name: 'Mootorsõidukid (G45)', y: joonda(Q('jae_q_G47').periods, Q('jae_q_G45')), c: '--s2' }, { name: 'Kokku (G45+G47)', y: joonda(Q('jae_q_G47').periods, Q('jae_q_G45_47')), c: '--s3', joon: true }] }) },
       src: 'Statistikaamet KM0102', url: SA('KM0102'), note: 'Püsivhindades. Pealkirjas jaekaubandus ilma mootorsõidukiteta (G47).' },
+    { nr: '69', unitChip: 'mln eurot', kind: 'lines', unit: ' mln €', dec: 0, head: 'levelpct', F: kaartF('kaive'),
+      src: 'Eesti Pank, tehingud pangakaartidega', url: EP_KAART, note: KAART_MARKUS + ' Jooksevhindades, seega sisaldab hinnatõusu.' },
+    { nr: '70', unitChip: 'mln makset', kind: 'lines', unit: ' mln', dec: 1, head: 'levelpct', F: kaartF('arv'),
+      src: 'Eesti Pank, tehingud pangakaartidega', url: EP_KAART, note: KAART_MARKUS },
     { nr: '26', unitChip: '% kasutatavast tulust', kind: 'line', unit: '%', head: 'level',
       F: { A: xy(S('saast_a')) },
       src: 'Eurostat nasq_10_ki / nasa_10_ki', url: 'https://doi.org/10.2908/TEINA500', note: 'Kodumajapidamiste brutosäästu määr.' },
