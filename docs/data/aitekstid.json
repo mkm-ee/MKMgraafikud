@@ -1,18 +1,18 @@
 {
- "uuendatud": "2026-12-23T13:34:55.708Z",
+ "uuendatud": "2026-12-31T06:10:49.441Z",
  "mudel": "claude-sonnet-5-6",
  "tekstid": {
   "yldine": {
    "laused": [
-    "Eesti majanduskasv on kiirenenud ja SKP oli III kvartalis aastatagusest 3,2 % suurem, kuid üldpilt on vastuoluline.",
-    "Kõige rohkem eristub töötlev tööstus, kus juunikuine aastane muutus −5,3 % asendus oktoobris 6,8 % kasvuga.",
-    "Kasvas ka kaupade eksport, kuid jaemüügi maht jäi oktoobris veidi alla aastatagusele, samal ajal kui novembris kiirenes hinnatõus 4,6 %-ni.",
-    "Töötuse määr tõusis III kvartalis 7,9 %-ni (aasta varem 7,1 %), kuigi oktoobri lõpus oli registreeritud töötuid aastatagusest vähem.",
-    "Ettevaatlikkusele viitavad ka vabade töökohtade vähenemine ja majandususaldus, mis oli novembris 95,5 punkti ehk alla pikaajalise keskmise 100."
+    "Eesti majanduskasv on kiirenenud, kuid üldpilt pole ühtlane: SKP oli III kvartalis aastatagusest 3,2 % suurem.",
+    "Kõige järsemalt muutus jaemüügi maht, mille aastane muutus oli oktoobris −0,3 % ja novembris 11,2 %.",
+    "Ka töötleva tööstuse toodang ja kaupade eksport kasvasid oktoobris aastaga, kusjuures tööstuse kasv on alates juulist kiirenenud.",
+    "Samal ajal on hoogustunud hinnatõus: tarbijahinnad olid novembris 4,6 % kõrgemad kui aasta varem.",
+    "Registreeritud töötuid oli oktoobri lõpus aastatagusest vähem, kuid küsitlusel põhinev töötuse määr tõusis ja majandususaldus on endiselt nõrk."
    ],
    "rohk": "majanduskasv on kiirenenud",
-   "rasi": "2314a2c834ea1cdb",
-   "aeg": "2026-12-23"
+   "rasi": "3abe03cdbe10059f",
+   "aeg": "2026-12-31"
   },
   "indeksid": {
    "laused": [
